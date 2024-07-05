@@ -93,11 +93,3 @@ def pi_Bellard_ST_mpmath(precision):
 | 50001  | 16608     | 00:10:39:158                    |
 | 100001 | 33217     | 01:01:16:150                    |
 
-```mermaid
-graph LR
-    A[10000] --> B[5.534 seconds]
-    C[50000] --> D[639.158 seconds]
-    E[100000] --> F[3766.150 seconds]
-    A --> B
-    C --> D
-    E --> F
