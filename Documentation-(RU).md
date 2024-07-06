@@ -183,3 +183,116 @@ def pi_Bellard_MP_mpmath(precision):
              "lib": "mpmath"})
 ```
 Здесь создается пул процессов, используя максимальное доступное число ядер на устройстве. Далее через функцию **`pool.map`** задачи распределяются между процессами в пуле. Задачи являют собой вызов функции **`get_Bellard_term_mpmath`** (той же, что была использована при многопоточном подходе). Результаты собираются тем же главным процессом, что и раздавал задачи, в виде списка. Значения списка в дальнейшем суммируются и делятся на 2^6, в соответствии с формулой. В отличие от многопоточности, где используется **`ThreadPoolExecutor`**, здесь используется **`multiprocessing.Pool`**, который создает отдельные процессы для параллельного выполнения задач. Это позволяет обойти ограничения GIL и эффективно использовать многоядерные процессоры.
+Сравнительные результаты для 3 подходов:
+| DPS    | Time    |       |       |
+|--------|---------|-------|-------|
+|        | ST      | MT    | MP    |
+| 10000  | 5.534   | 5.713 | 1.398 |
+| 25000  | 70.54   |       |       |
+| 50000  | 488.851 | 523.467 | 145.471 |
+| 75000  | 1677.366|       |       |
+| 100000 | 3766.15 | 4886.333 | 1204.125 |
+
+![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/8d543c76-e7db-44d5-9b5f-4bc1b6ef7e22)
+Как видно, мультипроцессорный подход обеспечил ускорение вычислений более чем в 3 раза по сравнению с однопоточным аналогом.
+
+### Использование MPI
+В моём распоряжении было 2 ноутбука, поэтому я решил попробовать распределить вычисления между ними. Для этого я использовал MPI (Message Passing Interface) - программного интерфейса обмена сообщениями между процессами, выполняющими одну задачу. Я настроил кластер, состоящий из двух моих устройств, и на главном из них запустил вычисления при помощи следующей функции **`(lib_mpmath/bellard/mpi_using/pi_Bellard_MPI_mpmath)`**:
+```python
+def pi_Bellard_MPI_mpmath(precision):
+    print("Calculating with Bellard formula (mpmath) in MPI mode")
+
+    comm = MPI.COMM_WORLD
+    rank = comm.Get_rank()
+    size = comm.Get_size()
+
+    print(f"Size: {size}")
+
+    sum_value = mpmath.mpf(0)
+
+    start_time = time.time()
+
+    # Calculate the range of k values for each process
+    for k in range(rank, precision, size):
+        sum_value += get_Bellard_term_mpmath(k)
+
+    # Reduce the sum to the root process
+    global_sum = MPI.COMM_WORLD.reduce(sum_value, op=MPI.SUM, root=0)
+
+    if rank == 0:
+        pi_value = global_sum / mpmath.mpf(2) ** 6
+        end_time = time.time()
+        return (pi_value, end_time - start_time,
+                {"algorithm": "Bellard formula",
+                 "mode": "MPI",
+                 "lib": "mpmath"})
+    else:
+        return None, None, None
+```
+В данной функции инициализируется MPI путем создания глобального коммуникатора, процессам при этом присваиваются идентификаторы. Далее задачи равномерно распределяются между процессами с использованием цикла с шагом, равным числу доступных логических процессоров. Затем главный процесс, имеющий rank=0, собирает вычисленные термы и суммирует их. Только главный процесс имеет доступ к этому результату, он же производит финальные арифметические операции и возвращает результат. Остальные же процессы возвращают None, в дальнейшем эти результаты отфильтровываются.
+Результат:
+| DPS    | Time                |       |     |     |
+|--------|---------------------|-------|-----|-----|
+|        | ST                  | MT    | MP  | MPI |
+| 10000  | 5,534               | 5,713 | 1,398 | 1,795 |
+| 25000  | 70,54               |       |     |     |
+| 50000  | 488,851             | 523,467 | 145,471 | 163,358 |
+| 75000  | 1677,366            |       |     |     |
+| 100000 | 3766,15             | 4886,333 | 1204,125 | 1238,4 |
+
+Несмотря на использование бОльших мощностей, расчеты производились чуть медленнее, чем при использовании многопроцессорного подхода. Этому есть объяснение: среда расчетов была гетерогенной, то-есть узлы имели разные мощности, при этом коммуникатор воспринимал их как равные, раздавая одинаковых наборы задач. Таким образом, более мощный узел уже завершил свою работу и находился в простое, пока более слабый узел продолжал вычислять положенный ему объем. Для исправления данной проблемы, функция с использованием MPI была переписана:
+```python
+def pi_Bellard_MPI_mpmath_dynamic(precision):
+    print("Calculating with Bellard formula (mpmath) in MPI mode (dynamic)")
+
+    comm = MPI.COMM_WORLD
+    rank = comm.Get_rank()
+    size = comm.Get_size()
+
+    if rank == 0:
+        # Main process
+        print(f"Size: {size}")
+        sum_value = mpmath.mpf(0)
+        task_index = 0
+        start_time = time.time()
+
+        # Sending tasks to auxiliary processes
+        for i in range(1, size):
+            if task_index < precision:
+                comm.send(task_index, dest=i, tag=1)
+                task_index += 1
+
+        # Receiving results from auxiliary processes and sending new tasks
+        for _ in range(precision):
+            result = comm.recv(source=MPI.ANY_SOURCE, tag=2)
+            sum_value += result[0]
+            sender = result[1]
+            if task_index < precision:
+                comm.send(task_index, dest=sender, tag=1)
+                task_index += 1
+            else:
+                comm.send(None, dest=sender, tag=0)  # Sending None to stop auxiliary processes
+
+        pi_value = sum_value / mpmath.mpf(2) ** 6
+        end_time = time.time()
+        return (pi_value, end_time - start_time,
+                {"algorithm": "Bellard formula",
+                 "mode": "MPI dynamic",
+                 "lib": "mpmath"})
+
+    else:
+        # Auxiliary processes
+        sum_value = mpmath.mpf(0)
+        while True:
+            task_index = comm.recv(source=0, tag=MPI.ANY_TAG)
+            if task_index is None:
+                break
+            term = get_Bellard_term_mpmath(task_index)
+            comm.send((term, rank), dest=0, tag=2)
+        return None, None, None
+```
+Работа функции после инициализации коммуникатора начинается с раздачи главным процессом **`(rank==0)`** стартовых задач вспомогательным процессам с использованием **`comm.send`**, далее главный процесс получает результаты с использованием **`comm.recv`** и выдает новые задачи тем процессам, которые прислали свои результаты, то-есть выдача новых задач происходит по мере выполнения предыдущих. Вспомогательные процессы **`(rank!=0)`** тем временем получают задачи от главного процесса через **`comm.recv`** и возвращают вычисленные результаты с использованием **`comm.send`**. Когда задач не остается - главный процесс рассылает всем вспомогательным процессам сигнал **`None`** для остановки.
+
+Основное отличие этой модифицированной версии функции в том, что задачи распределяются динамически. Главный процесс отправляет новую задачу вспомогательному процессу, как только тот завершает предыдущую. Это позволяет лучше балансировать нагрузку между процессами, особенно с учетом разной мощности доступных в кластере ядер.
+
+Результаты для динамической версии функции:
