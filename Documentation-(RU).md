@@ -312,3 +312,67 @@ def pi_Bellard_MPI_mpmath_dynamic(precision):
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/76e8fbaa-5a46-4564-99c9-ed7c135ce5f9)
 
 По результатам видно, что на небольшом количестве итераций функция немного медленнее, чем многопроцессорная версия, но с увеличением числа итераций 4 дополнительных логических ядер, пускай даже более слабых, ускоряют процесс вычислений.
+
+## Реализация формулы Чудновского
+Для формулы Чудновского также была реализована однопоточная версия функции, но в двух экземплярах. Первая однопоточная функция для формулы Чудновского использует её стандартный вид:
+```python
+def pi_Chudnovsky_ST_mpmath_no_factorial_with_info(precision):
+    print(
+        "Calculating with Chudnovsky formula (mpmath) (no factorial) in single threaded mode (with iteration time measurement)")
+
+    with open(CSV_FILE + f"_no_factorial_{str(precision)}.csv", 'w', newline='') as csvfile:
+        writer = csv.writer(csvfile)
+        writer.writerow(["Precision", "Accuracy", "Time for iteration"])
+
+        start_time = time.time()
+
+        K, M, L, X, S = 6, 1, 13591409, 1, 13591409
+        for k in range(1, precision):
+            print(f"Iteration #{k - 1} calculating")
+            iteration_start_time = time.time()
+
+            M = (K ** 3 - (K << 4)) * M // k ** 3
+            L += 545140134
+            X *= -262537412640768000
+            S += mpmath.mpf(M * L) / X
+            K += 12
+
+            iteration_end_time = time.time()
+            print(f"Iteration #{k - 1} done")
+
+            writer.writerow([k, compare_pis(426880 * mpmath.sqrt(10005) / S, mpmath.pi)[0],
+                             iteration_end_time - iteration_start_time])
+
+    pi = 426880 * mpmath.sqrt(10005) / S
+    end_time = time.time()
+
+    return (pi, end_time - start_time,
+            {"algorithm": "Chudnovsky formula (no factorial), (with iteration time measurement)",
+             "mode": "single-threaded",
+             "lib": "mpmath"})
+
+
+Альтернативная реализация формулы не использует факториал:
+```python
+def pi_Chudnovsky_ST_mpmath_no_factorial(precision):
+    print("Calculating with Chudnovsky formula (mpmath) (no factorial) in single threaded mode (no iteration time measurement)")
+
+    start_time = time.time()
+
+    K, M, L, X, S = 6, 1, 13591409, 1, 13591409
+    for k in range(1, precision):
+        print(f"Iteration #{k} calculating")
+        M = (K ** 3 - (K << 4)) * M // k ** 3
+        L += 545140134
+        X *= -262537412640768000
+        S += mpmath.mpf(M * L) / X
+        K += 12
+    pi = 426880 * mpmath.sqrt(10005) / S
+
+    end_time = time.time()
+
+    return (pi, end_time - start_time,
+            {"algorithm": "Chudnovsky formula (no factorial), (no iteration time measurement)",
+             "mode": "single-threaded",
+             "lib": "mpmath"})
+```
