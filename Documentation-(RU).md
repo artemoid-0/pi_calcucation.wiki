@@ -379,3 +379,64 @@ def pi_Chudnovsky_ST_mpmath_no_factorial(precision):
 ```
 
 Сравнение быстродействия данных функций:
+| DPS    | Time  | ST (fac) | ST (no fac) |
+|--------|-------|----------|-------------|
+| 10000  |       | 2,23     | 0,583       |
+| 50000  |       | 139,79   | 44,117      |
+| 100000 |       | 830,516  | 305,698     |
+
+Отсюда видно, что версия без факториала вычисляет термы намного быстрее. Теперь посмотрим на результаты замеров времени и прироста числа знаков на каждой итерации (функции **`pi_Chudnovsky_ST_mpmath_with_factorial_with_info`** и **`pi_Chudnovsky_ST_mpmath_no_factorial_with_info`** по пути **`lib_mpmath/chudnovsky/single_threaded`**:
+
+| Metric       | Min   | Max    | Avg   |
+|--------------|-------|--------|-------|
+| Growth*      | 10    | 18     | 14,2  |
+| Time (no fac)| 0     | 0,111  | 0,043 |
+| Time (fac)   | 0,0421| 0,211  | 0,117 |
+*Прирост одинаковый для обоих версий функции
+
+![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/3738c314-31a0-4d9c-85c6-1452a1d394d3)
+
+
+Из графика видно, что использование факториала в функции значительно усложняет расчет **любой** итерации (даже самых начальных), а также имеет чуть больший прирост сложности вычисления по сравнению с версией, не использующей факториал.
+Отсюда логично было бы предположить дальнейшее использование версии функции без использования факториала для расчета в многопроцессорности и с использованием MPI, но проблема данной реализации в том, что каждая следующая итерация зависит от (использует значение) предыдущей. Таким образом, единственный вариант вычисления с использованием реализации функции без факториала - расчет в одном потоке, где каждая следующая итерация вычисляется строго после завершения вычисления предыдущей, что делает невозможным распараллеливание вычислений. Следовательно, дальнейшее использование многопроцессорности и MPI возможно только отталкиваясь от версии функции, использующей факториал.
+
+### Многопроцессорный вариант
+Следующие функции были использованы для вычисления значения Пи по формуле Чудновского в многопроцессорности:
+```python
+def get_Chudnovsky_term_mpmath(k):
+    print(f"Iteration #{k} calculating")
+
+    factorial_6k = math.factorial(6 * k)
+    factorial_k3 = math.factorial(k) ** 3
+    factorial_3k = math.factorial(3 * k)
+
+    # Convert constants to Decimal
+    C3_OVER_2 = mpmath.sqrt(mpmath.mpf(640320) ** (3*k*2 + 3))
+
+    # Use Decimal for the final high precision calculations
+    numerator = (-1) ** k * mpmath.mpf(factorial_6k) * (545140134 * k + 13591409)
+    denominator = mpmath.mpf(factorial_k3) * mpmath.mpf(factorial_3k) * C3_OVER_2
+    term = numerator / denominator
+
+    print(f"Iteration #{k} done")
+    return term
+
+def pi_Chudnovsky_MP_mpmath_with_factorial(precision):
+    print("Calculating with Chudnovsky formula (mpmath) (factorial) in multi-processed mode")
+
+    start_time = time.time()
+
+    with Pool(processes=cpu_count()) as pool:
+        terms = pool.map(get_Chudnovsky_term_mpmath, range(precision))
+        value = sum(terms)
+
+    value *= 12
+    value = 1 / value
+    end_time = time.time()
+
+    return (value, end_time - start_time,
+            {"algorithm": "Chudnovsky formula (factorial)",
+             "mode": "multi-processed",
+             "lib": "mpmath"})
+```
+Хотя данные функции очень похожи на многопроцессорный подход для функции Беллара, здесь следует отметить то, что расчет термов по формуле Беллара требовал на каждой итерации вычислять по 7 операций сверхточного деления (см. формулу). В то же время расчеты в формуле Чудновского являются по большей части целочисленными, а деление выполняется только одно для каждого терма. Поэтому большая часть расчетов проводилась с типом **`int`**, и лишь при делении числителя на знаменатель в конце итерации значения приводились к типу **`mpmath.mpf`**. Это ощутимо ускорило вычисления по сравнению с реализацией, где все операнды сразу приводились к типу **`mpmath.mpf`**.
