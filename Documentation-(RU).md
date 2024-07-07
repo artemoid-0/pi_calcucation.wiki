@@ -351,7 +351,7 @@ def pi_Chudnovsky_ST_mpmath_no_factorial_with_info(precision):
             {"algorithm": "Chudnovsky formula (no factorial), (with iteration time measurement)",
              "mode": "single-threaded",
              "lib": "mpmath"})
-
+```
 
 Альтернативная реализация формулы не использует факториал:
 ```python
