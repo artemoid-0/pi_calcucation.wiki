@@ -159,6 +159,7 @@ def pi_Bellard_MT_mpmath(precision):
 | 50000  | 488.851   | 523.467    |
 | 75000  | 1677.366  |            |
 | 100000 | 3766.15   | 4886.333   |
+*Тут и далее, все замеры времени поданы в секундах
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/741bd931-bc9c-4440-a040-a7412252c218)
 
@@ -447,3 +448,66 @@ def pi_Chudnovsky_MP_mpmath_with_factorial(precision):
 | 50000 |                | 139,79   | 44,117      | 22,936   |
 | 100000|                | 830,516  | 305,698     | 204,807  |
 
+### Использование MPI
+С учетом опыта расчетов для формулы Беллара, в функции, написанной для расчетов по формуле Чудновского с использованием MPI, было сразу предусмотрено динамическое распределение задач:
+```python
+def pi_Chudnovsky_MPI_mpmath_dynamic(precision):
+    print("Calculating with Chudnovsky formula (mpmath) in MPI mode (dynamic)")
+
+    comm = MPI.COMM_WORLD
+    rank = comm.Get_rank()
+    size = comm.Get_size()
+
+    if rank == 0:
+        # Main process
+        print(f"Size: {size}")
+        sum_value = mpmath.mpf(0)
+        task_index = 0
+        start_time = time.time()
+
+        # Sending tasks to auxiliary processes
+        for i in range(1, size):
+            if task_index < precision:
+                comm.send(task_index, dest=i, tag=1)
+                task_index += 1
+
+        # Receiving results from auxiliary processes and sending new tasks
+        for _ in range(precision):
+            result = comm.recv(source=MPI.ANY_SOURCE, tag=2)
+            sum_value += result[0]
+            sender = result[1]
+            if task_index < precision:
+                comm.send(task_index, dest=sender, tag=1)
+                task_index += 1
+            else:
+                comm.send(None, dest=sender, tag=0)  # Sending None to stop auxiliary processes
+
+        pi_value = 1 / (sum_value * 12)
+        end_time = time.time()
+        return (pi_value, end_time - start_time,
+                {"algorithm": "Chudnovsky formula",
+                 "mode": "MPI dynamic",
+                 "lib": "mpmath"})
+
+    else:
+        # Auxiliary processes
+        sum_value = mpmath.mpf(0)
+        while True:
+            task_index = comm.recv(source=0, tag=MPI.ANY_TAG)
+            if task_index is None:
+                break
+            term = get_Chudnovsky_term_mpmath(task_index)
+            comm.send((term, rank), dest=0, tag=2)
+        return None, None, None
+```
+
+Результаты:
+| DPS   | Time           | ST (fac) | ST (no fac) | MP (fac) | MPI dynamic (fac) |
+|-------|----------------|----------|-------------|----------|-------------------|
+| 10000 |                | 2,23     | 0,583       | 0,885    | 0,647             |
+| 50000 |                | 139,79   | 44,117      | 22,936   | 24,692            |
+| 100000|                | 830,516  | 305,698     | 204,807  | 156,49            |
+
+![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/cb82c696-b943-4b94-9c5e-79fb3f180123)
+
+Отсюда видно, что выигрыш, получаемый при использовании MPI, достигается при увеличении числа итераций.
