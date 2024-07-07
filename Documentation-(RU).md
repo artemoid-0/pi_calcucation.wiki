@@ -377,3 +377,5 @@ def pi_Chudnovsky_ST_mpmath_no_factorial(precision):
              "mode": "single-threaded",
              "lib": "mpmath"})
 ```
+
+Сравнение быстродействия данных функций:
