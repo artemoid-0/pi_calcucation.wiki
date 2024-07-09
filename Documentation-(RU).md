@@ -12,7 +12,10 @@
 ### Формулы Мачина
 Являются обобщением формулы Джона Мачина, выведенной им в 1706. Формулы имеют вид:
 
-$\( c_0 = \frac{\pi}{4} = \sum_{n=1}^{N} c_n \arctan \frac{a_n}{b_n} \)$
+$$
+c_0 = \frac{\pi}{4} = \sum_{n=1}^{N} c_n \arctan \frac{a_n}{b_n}
+$$
+
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/fc1a8db7-8885-4bd7-ba04-f8b6ef78459c)
 
