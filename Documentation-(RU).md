@@ -25,13 +25,11 @@ $$
 $$
 
 
-![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/f3030b4b-5a9a-4739-8c3c-aa620b9b6569)
-
 В 1997 программист Беллар открыл модификацию формулы BBP, которая в результате оказалась на 43% быстрее:
 
-\[
+$$
 \pi = \frac{1}{2^6} \sum_{n=0}^{\infty} \frac{(-1)^n}{1024^n} \left( -\frac{32}{4n+1} - \frac{1}{4n+3} + \frac{256}{10n+1} - \frac{64}{10n+3} - \frac{4}{10n+5} - \frac{4}{10n+7} + \frac{1}{10n+9} \right)
-\]
+$$
 
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/a721d57a-2406-4e5d-aba6-9ea859bc9867)
