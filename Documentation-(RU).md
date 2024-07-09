@@ -40,7 +40,7 @@ $$
 
 $$
 \frac{1}{\pi} = 12 \sum_{n=0}^{\infty} \frac{(-1)^n (6n)! (13591409 + 545140134n)}{(3n)! (n!)^3 640320^{3n + \frac{3}{2}}}
-
+$$
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/3d77e149-9f69-4c4e-99a2-874582846193)
 
