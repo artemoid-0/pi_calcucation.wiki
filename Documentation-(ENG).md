@@ -1,65 +1,77 @@
-# Исследование методов вычисления числа Пи с использованием Python
-# Введение
-## Цель исследования
-Основная цель проекта заключалась в исследовании различных подходов к вычислению числа Пи с использованием языка программирования Python и различных библиотек. Основное внимание уделялось алгоритмам, построенным на основе рекуррентных формул и рядов, их реализация с однопоточным, многопоточным подходом, а также с использованием многопроцессорности.
-## Обоснование
-Несмотря на то, что все вычисления числа Пи, имеющие научную ценность, проводятся на суперкомпьютерах, а также то, что результаты представляют более теоретическую, нежели практическую ценность, процесс расчета знаков числа Пи требует высокой производительности расчетов и применения различных методов оптимизации, которые в дальнейшем могут оказаться полезными при расчетах в других областях. Поэтому данное исследование фокусируется на приросте быстродействия в зависимости от применяемых методов ускорения, а сами расчеты представляют собой лишь потенциально бесконечное пространство для дальнейших улучшений.
+# Study of Methods for Calculating Pi Using Python
+# Introduction
+## Research Objective
+The primary goal of this project was to explore various approaches to calculating the value of Pi using the Python programming language and different libraries. The focus was on algorithms based on recurrent formulas and series, their implementation with single-threaded, multi-threaded approaches, and the use of multiprocessing.
 
-# Теоретическая часть
-Прежде чем перейти к возможным вариантам реализации расчетов в программном коде, давайте рассмотрим основные семейства алгоритмов поиска числа Пи.
-## Рекуррентные формулы и ряды
-В основе лежит выведение таких формул/рядов, значение которых максимально приближается/сходится к значению числа Пи.
-### Формулы Мачина
-Являются обобщением формулы Джона Мачина, выведенной им в 1706. Формулы имеют вид:
+## Rationale
+Although all scientifically valuable Pi calculations are performed on supercomputers and the results have more theoretical than practical value, the process of calculating the digits of Pi requires high computational performance and the application of various optimization methods, which can be useful in other fields of computation. Therefore, this research focuses on performance gains depending on the applied acceleration methods, while the calculations themselves represent a potentially infinite space for further improvements.
 
-![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/fc1a8db7-8885-4bd7-ba04-f8b6ef78459c)
+# Theoretical Part
+Before moving on to the possible implementation options for calculations in code, let's look at the main families of algorithms for finding the value of Pi.
+## Recurrent Formulas and Series
+These are formulas/series whose values closely approximate/converge to the value of Pi.
+### Machin's Formulas
+These are generalizations of the formula derived by John Machin in 1706. The formulas have the following form:
 
-Сейчас все поиски реализаций этой формулы проводятся автоматизировано и до определенного момента именно формулы на основе формулы Джона Мачина использовали для нахождения ранее неизвестных знаков числа Пи.
-### Ряды BBP
-В 1995 математиками Бэйли, Боруэйном и Плаффом выведена формула, которая позволяет вычислять напрямую d-ый знак числа Пи (с использованием модульной арифметики и анализа влияния членов ряда на конкретные цифры), что делает её уникальной среди прочих алгоритмов. Эта формула породила семейство алгоритмов под названием «Алгоритмы краника» («Spigot algorithms»). Оригинальная формула в виде суммы ряда выглядит так:
+$$
+c_0\frac{\pi}{4} = \sum_{n=1}^{N} c_n \arctan \frac{a_n}{b_n}
+$$
 
-![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/f3030b4b-5a9a-4739-8c3c-aa620b9b6569)
+Currently, all searches for implementations of this formula are conducted automatically, and up to a certain point, formulas based on John Machin's formula were used to find previously unknown digits of Pi.
 
-В 1997 программист Беллар открыл модификацию формулы BBP, которая в результате оказалась на 43% быстрее:
+### BBP Series
+In 1995, mathematicians Bailey, Borwein, and Plouffe derived a formula that allows the direct calculation of the d-th digit of Pi (using modular arithmetic and analysis of the impact of series terms on specific digits), making it unique among other algorithms. This formula gave rise to a family of algorithms known as "Spigot algorithms." The original formula, expressed as a sum of series, looks like this:
 
-![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/a721d57a-2406-4e5d-aba6-9ea859bc9867)
+$$
+\pi = \sum_{n=0}^{\infty} \frac{1}{16^n} \left( \frac{4}{8n+1} - \frac{2}{8n+4} - \frac{1}{8n+5} - \frac{1}{8n+6} \right)
+$$
 
-### Формулы Рамануджана
-В 1914 математик Рамануджан представил 14 новых формул, среди которых самая известная:
 
-![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/3d77e149-9f69-4c4e-99a2-874582846193)
+In 1997, programmer Bellard discovered a modification of the BBP formula that turned out to be 43% faster:
 
-Эта формула, основанная на модулярных уравнениях и гипергеометрических функциях, дает значительную сходимость в около 8 знаков с каждой итерацией.
-Намного позднее, в 1988 братьями Чудновскими был обнаружен ряд того-же типа:
+$$
+\pi = \frac{1}{2^6} \sum_{n=0}^{\infty} \frac{(-1)^n}{2^{10n}} \left( -\frac{2^5}{4n+1} - \frac{1}{4n+3} + \frac{2^8}{10n+1} - \frac{2^6}{10n+3} - \frac{2^2}{10n+5} - \frac{2^2}{10n+7} + \frac{1}{10n+9} \right)
+$$
 
-![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/eacb0cad-1dde-4267-ba20-1d7e8c767bbe)
+### Ramanujan's Formulas
+In 1914, mathematician Ramanujan presented 14 new formulas, among which the most famous is:
 
-# Практическая часть
-## Технические параметры системы
-Расчеты проводились на ноутбуке с процессором Intel Core i7-12650H, 10 ядер, 16 потоков, базовая частота 2.3ГГц. При использовании MPI в качестве руководящего устройства в кластере был использован ноутбук с процессором Intel Core i5-4310M, 2 ядра, 4 потока, базовая частота 2.7ГГц.
+$$
+\frac{1}{\pi} = \frac{2 \sqrt{2}}{9801} \sum_{k=0}^{\infty} \frac{(4k)! (1103 + 26390k)}{(k!)^4 396^{4k}}
+$$
 
-## Использованные формулы
-Для реализации я выбрал 2 метода:
-* Формула Беллара
-* Формула Чудновских
+This formula, based on modular equations and hypergeometric functions, provide significant convergence at around 8 digits with each iteration. Much later, in 1988, the Chudnovsky brothers discovered a series of the same type:
 
-Для этих 3 методов я использовал следующие способы расчетов:
-* Однопоточный
-* Многопоточный
-* Многопроцессорный
-* С использованием кластера через MPI
+$$
+\frac{1}{\pi} = 12 \sum_{k=0}^{\infty} \frac{(-1)^k (6k)! (13591409 + 545140134k)}{(3k)! (k!)^3 (640320)^{3k + \frac{3}{2}}}
+$$
 
-Рассматривался также вариант расчетов на графическом процессоре с использованием библиотеки cupy, однако в процессе выяснилось, что CUDA поддерживает только тип с плавающей точкой с максимальной точностью в 16 знаков (float64). Аналогичная ситуация с другими библиотеками для расчетов на графическом процессоре. Это ожидаемо, так как работа с числами со сверхвысокой точностью довольно специфична и находит мало применений, ведь точности в 16 знаков более чем достаточно для абсолютного большинства математический расчетов.
+# Practical Part
+## System Technical Specifications
+Calculations were conducted on a laptop with an Intel Core i7-12650H processor, 10 cores, 16 threads, base frequency 2.3GHz. When using MPI as the leading device in the cluster, a laptop with an Intel Core i5-4310M processor, 2 cores, 4 threads, base frequency 2.7GHz, was used.
 
-## Выбор библиотеки для чисел со сверхвысокой точностью
-Стандартный тип float в Python поддерживает точность до 17 знаков. Так как цель исследования – поиск намного большего числа знаков числа Пи после запятой, необходимо было выбрать библиотеку, реализующую классы, позволяющие хранить и работать с числами с намного большей точностью. Рассматривались 2 варианта:
-•	Стандартный модуль **`Decimal`**, который можно настроить на работу с числами произвольной точности
-•	Библиотека **`mpmath`**, специально разработанная для математических вычислений с высокой точностью
-Забегая наперед, обе эти библиотеки показали себя по-разному при применении разных алгоритмов, поэтому в конечном проекте были использованы они обе.
+## Formulas Used
+For the implementation, I chose 2 methods:
+* Bellard's Formula
+* Chudnovsky's Formula
 
-## Реализация формулы Беллара
-### Однопоточный вариант
-Самый простой вариант реализации и не самый эффективный – проведение расчетов с использованием одного процесса и одного потока. В функции переменная для хранения текущего значения Пи инициализируется 0. Далее в цикле на заданное количество итераций к ней прибавляется значение текущего терма ряда. После завершения цикла с полученной суммой выполняется операция деления на 2^6, предусмотренная формулой, полученный результат возвращается функцией вместе с замеренным временем, потраченным на вычисления и информацией про использованный алгоритм для систематизации результатов. (Функция **`lib_mpmath/bellard/single_threaded/pi_Bellard_ST_mpmath`**)
+For these 3 methods, I used the following calculation approaches:
+* Single-threaded
+* Multi-threaded
+* Multiprocessor
+* Using a cluster via MPI
+
+Calculations on a graphics processor using the cupy library were also considered, but it turned out that CUDA only supports floating-point types with a maximum precision of 16 digits (float64). The same situation applies to other libraries for calculations on a graphics processor. This is expected, as working with ultra-high precision numbers is quite specific and finds few applications since a precision of 16 digits is more than enough for the vast majority of mathematical calculations.
+
+## Choosing a Library for Ultra-High Precision Numbers
+The standard float type in Python supports precision up to 17 digits. Since the aim of the research is to find a much larger number of Pi digits after the decimal point, it was necessary to choose a library that implements classes allowing storage and manipulation of numbers with much greater precision. Two options were considered:
+* The standard **`Decimal`** module, which can be configured to work with arbitrary precision numbers
+* The **`mpmath`** library, specifically designed for high-precision mathematical calculations
+Both libraries showed different results when applying different algorithms, so both were used in the final project.
+
+## Implementation of Bellard's Formula
+### Single-Threaded Variant
+The simplest and least efficient implementation – performing calculations using a single process and a single thread. In the function, a variable to store the current value of Pi is initialized to 0. Then, in a loop for the specified number of iterations, the value of the current term of the series is added to it. After completing the loop, the resulting sum is divided by 2^6 as provided by the formula, and the resulting value is returned by the function along with the measured time spent on the calculations and information about the algorithm used for systematizing the results. (Function lib_mpmath/bellard/single_threaded/pi_Bellard_ST_mpmath)
 ```python
 def pi_Bellard_ST_mpmath(precision):
     print("Calculating with Bellard formula (mpmath) in single threaded mode (no iteration time measurement)")
