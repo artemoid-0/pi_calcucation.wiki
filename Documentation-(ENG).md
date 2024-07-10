@@ -101,7 +101,7 @@ def pi_Bellard_ST_mpmath(precision):
              "lib": "mpmath"})
 ```
 
-Данный алгоритм дал следующие результаты по времени для поиска знаков числа Пи (для библиотеки mpmath, DPS указывает настроенную точность, Precision указывает на требуемое количество итераций в формуле для результата заданной точности):
+This algorithm showed the following time results when calculating the digits of Pi (for the mpmath library, DPS denotes the specified precision, Precision is the number of iterations required in the formula to achieve the required precision):
 | DPS    | Precision | Calculation time (HH:MM:SS:MMM) |
 |--------|-----------|---------------------------------|
 | 10001  | 3321      | 00:00:05:534                    |
@@ -109,10 +109,11 @@ def pi_Bellard_ST_mpmath(precision):
 | 50001  | 16608     | 00:08:08:851                    |
 | 75000  | 24913     | 00:27:57:365                    |
 
-Результаты, поданные в виде графика:
+The results are presented in the form of a graph: 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/2698addd-40c0-41bd-9f6d-417cc4bfbbff)
 
-Также, была написана дополненная версия этой функции, которая замеряла время каждой итерации и на каждой итерации вычисляла точность полученного результата **`(lib_mpmath/bellard/single_threaded/pi_Bellard_ST_mpmath_with_info)`**. Согласно полученным оттуда данным **`(results/bellard_single_mpmath_33219_max_min)`** можно сделать выводы касательно затрат времени на итерации и прироста точности по мере вычисления:
+
+An improved version of this function was also written, which measured the time of each iteration and calculated the accuracy of the result at each iteration **`(lib_mpmath/bellard/single_threaded/pi_Bellard_ST_mpmath_with_info)`**. Based on the data obtained from there **`(results/bellard_single_mpmath_33219_max_min)`**, conclusions can be drawn about the time spent on iterations and the increase in accuracy as the calculations progress:
 | Metric       | Min             | Max             | Avg             |
 |--------------|-----------------|-----------------|-----------------|
 | **Time**     | 0,106005191802978 | 0,208508491516113 | 0,110128259647330 |
@@ -121,12 +122,13 @@ def pi_Bellard_ST_mpmath(precision):
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/94aca6b3-ef6f-4c77-9a8f-8044d95ef511)
 
 
-Касательно времени, потраченном на расчеты, можно утверждать, что практически все термы были посчитаны за приблизительно одинаковое время. Такой результат ожидаем, ведь точность (**`DPS`**) для чисел с плавающей точкой не меняется по ходу расчетов. Следует заметить, что попытки установить в качестве точности малое значение, а по мере расчетов увеличивать его соответственно приросту точности полученных термов привели к тому, что точность конечного результата соответствовала точности, установленной в качестве начальной. Поэтому корректный результат может быть получен только при условии, что в расчетах с самого начала была задана точность, которая ожидается от результата.
 
-Касательно прироста точности по мере роста числа итераций, видно, что результат получает около 3 знаков при каждой итерации. По ходу итераций, было обнаружено 17 аномалий, которая выявлялась в том, что данная итерация не только не давала прироста точности, а еще и убавляла её на 1 знак. Тем не менее, следующая итерация исправляла данную ошибку, давая увеличенный прирост (6-7 знаков). Скорее всего, данная проблема связана с механизмами округления, которые использует библиотека mpmath. Так как на общую точность вычислений она не влияет, её можно игнорировать.
+Regarding the time spent on calculations, it can be stated that almost all terms were calculated in approximately the same amount of time. This result is expected since the precision (**`DPS`**) for floating-point numbers does not change during the calculations. It should be noted that attempts to set a small value for precision initially and increase it accordingly as the accuracy of the calculated terms grows resulted in the final accuracy matching the initial set precision. Therefore, a correct result can only be obtained if the calculations start with the precision expected from the result.
 
-### Многопоточный вариант
-Для реализации многопоточности была использована стандартная библиотека concurrent. Функции, реализующая расчеты в многопоточном режиме, имеют вид:
+Regarding the increase in accuracy with the growth of the number of iterations, it is seen that the result gains about 3 digits with each iteration. During the iterations, 17 anomalies were discovered, where the iteration not only did not increase accuracy but also reduced it by 1 digit. However, the next iteration corrected this error, giving an increased increment (6-7 digits). Most likely, this problem is related to the rounding mechanisms used by the mpmath library. Since it does not affect the overall accuracy of the calculations, it can be ignored.
+
+### Multithreaded Variant
+To implement multithreading, the standard concurrent library was used. The functions that implement calculations in multithreaded mode are as follows:
 ```python
 def get_Bellard_term_mpmath(i):
     print(f"Iteration #{i} calculating")
@@ -164,8 +166,9 @@ def pi_Bellard_MT_mpmath(precision):
              "lib": "mpmath"})
 ```
 
-Здесь с использованием **`ThreadPoolExecutor()`** создается пул потоков. Далее создается список задач, элементами которого являются объекты **`Future`** - ожидаемые результаты выполнения этих задач. Для каждой задачи в списке **`futures`** дожидается ее выполнения с помощью **`future.result()`**, и результат добавляется к переменной **`value`**. После завершения подсчета суммы термов выполняется её деление на 2^6, в соответствии с формулой Беллара.
-Однако, результаты выполнения показывают следующее:
+Using **`ThreadPoolExecutor()`**, a thread pool is created. Then, a list of tasks is created, the elements of which are **`Future`** objects — expected results of these tasks. For each task in the **`futures`** list, its completion is awaited using **`future.result()`**, and the result is added to the **`value`** variable. After summing the terms, the result is divided by 2^6, according to Bellard's formula.
+However, the results show the following:
+
 | DPS    | Time (ST) | Time (MT)  |
 |--------|-----------|------------|
 | 10000  | 5.534     | 5.713      |
@@ -173,14 +176,15 @@ def pi_Bellard_MT_mpmath(precision):
 | 50000  | 488.851   | 523.467    |
 | 75000  | 1677.366  |            |
 | 100000 | 3766.15   | 4886.333   |
-*Тут и далее, все замеры времени поданы в секундах
+*Here and below, all time measurements are given in seconds
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/741bd931-bc9c-4440-a040-a7412252c218)
 
-Согласно тестам, версия функции, которая использует многопоточность, выполняется медленнее, чем однопоточная версия. Это связанно с работой GIL (Global Interpreter Lock) в Python, который одновременно позволяет выполнятся только одному потоку. Некоторые "тяжелые" вычисления всё-же можно ускорить, используя многопоточность, если они вызывают функции C, освобождающие GIL. Тогда вычислительную работу смогут выполнять сразу несколько потоков. Данные функции можно найти в некоторых библиотеках, в том числе NumPy, а также писать собственные C-расширения, освобождающие GIL. Мы же прибегнем к использованию многопроцессорности.
+According to the tests, the function version using multithreading runs slower than the single-threaded version. This is due to the operation of the GIL (Global Interpreter Lock) in Python, which allows only one thread to execute at a time. Some "heavy" computations can still be accelerated using multithreading if they call C functions that release the GIL. Then, multiple threads can perform computational work simultaneously. These functions can be found in some libraries, including NumPy, and custom C extensions that release the GIL can also be written. We will resort to using multiprocessing.
 
-### Многопроцессорный вариант
-В то время как многопоточный подход позволяет потокам свободно передавать друг-другу данные через общую память, использование многопроцессорности означает создание отдельных независимых экземпляров программы, каждый из которых выполняется в своем адресном пространстве. Процессам тяжелее взаимодействовать между собой, и такой подход лучше всего подходит для задач, которые способны выполняться независимо. Учитывая принцип распределения задач, который был использован в функции с многопоточным подходом, есть возможность эффективно реализовать многопроцессорный подход:
+### Multiprocessing Variant
+While the multithreaded approach allows threads to freely pass data to each other through shared memory, using multiprocessing means creating separate independent instances of the program, each running in its own address space. It is more challenging for processes to interact with each other, and this approach is best suited for tasks that can be performed independently. Given the task distribution principle used in the multithreaded function, there is an opportunity to effectively implement the multiprocessing approach:
+
 ```python
 def pi_Bellard_MP_mpmath(precision):
     print("Calculating with Bellard formula (mpmath) in multi-processed mode")
