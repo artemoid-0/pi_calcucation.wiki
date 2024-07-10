@@ -205,8 +205,10 @@ def pi_Bellard_MP_mpmath(precision):
              "mode": "multi-processed",
              "lib": "mpmath"})
 ```
-Здесь создается пул процессов, используя максимальное доступное число ядер на устройстве. Далее через функцию **`pool.map`** задачи распределяются между процессами в пуле. Задачи являют собой вызов функции **`get_Bellard_term_mpmath`** (той же, что была использована при многопоточном подходе). Результаты собираются тем же главным процессом, что и раздавал задачи, в виде списка. Значения списка в дальнейшем суммируются и делятся на 2^6, в соответствии с формулой. В отличие от многопоточности, где используется **`ThreadPoolExecutor`**, здесь используется **`multiprocessing.Pool`**, который создает отдельные процессы для параллельного выполнения задач. Это позволяет обойти ограничения GIL и эффективно использовать многоядерные процессоры.
-Сравнительные результаты для 3 подходов:
+A process pool is created using the maximum available number of cores on the device. Then, through the **`pool.map`** function, tasks are distributed among the processes in the pool. The tasks are calls to the **`get_Bellard_term_mpmath`** function (the same one used in the multithreading approach). The results are collected by the same main process that distributed the tasks, in the form of a list. The list values are then summed and divided by 2^6, according to the formula. Unlike multithreading, which uses **`ThreadPoolExecutor`**, **`multiprocessing.Pool`** is used here, creating separate processes for parallel task execution. This allows bypassing GIL limitations and effectively using multi-core processors.
+
+Comparative results for the 3 approaches:
+
 | DPS    | Time    |       |       |
 |--------|---------|-------|-------|
 |        | ST      | MT    | MP    |
@@ -217,10 +219,10 @@ def pi_Bellard_MP_mpmath(precision):
 | 100000 | 3766.15 | 4886.333 | 1204.125 |
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/8d543c76-e7db-44d5-9b5f-4bc1b6ef7e22)
-Как видно, мультипроцессорный подход обеспечил ускорение вычислений более чем в 3 раза по сравнению с однопоточным аналогом.
+As can be seen, the multiprocessing approach provided a speedup of over 3 times compared to the single-threaded counterpart.
 
-### Использование MPI
-В моём распоряжении было 2 ноутбука, поэтому я решил попробовать распределить вычисления между ними. Для этого я использовал MPI (Message Passing Interface) - программного интерфейса обмена сообщениями между процессами, выполняющими одну задачу. Я настроил кластер, состоящий из двух моих устройств, и на главном из них запустил вычисления при помощи следующей функции **`(lib_mpmath/bellard/mpi_using/pi_Bellard_MPI_mpmath)`**:
+### Using MPI
+I had 2 laptops at my disposal, so I decided to try distributing the calculations between them. For this, I used MPI (Message Passing Interface), a programming interface for message passing between processes performing a single task. I set up a cluster consisting of my two devices and ran the calculations on the main one using the following function **`(lib_mpmath/bellard/mpi_using/pi_Bellard_MPI_mpmath)`**:
 ```python
 def pi_Bellard_MPI_mpmath(precision):
     print("Calculating with Bellard formula (mpmath) in MPI mode")
@@ -252,7 +254,8 @@ def pi_Bellard_MPI_mpmath(precision):
     else:
         return None, None, None
 ```
-В данной функции инициализируется MPI путем создания глобального коммуникатора, процессам при этом присваиваются идентификаторы. Далее задачи равномерно распределяются между процессами с использованием цикла с шагом, равным числу доступных логических процессоров. Затем главный процесс, имеющий rank=0, собирает вычисленные термы и суммирует их. Только главный процесс имеет доступ к этому результату, он же производит финальные арифметические операции и возвращает результат. Остальные же процессы возвращают None, в дальнейшем эти результаты отфильтровываются.
+In this function, MPI is initialized by creating a global communicator, with processes being assigned identifiers. Tasks are then evenly distributed among processes using a loop with a step equal to the number of available logical processors. The main process, which has rank=0, collects the computed terms and sums them. Only the main process has access to this result and performs the final arithmetic operations, returning the result. The other processes return None, and these results are filtered out later.
+
 Результат:
 | DPS    | Time                |       |     |     |
 |--------|---------------------|-------|-----|-----|
@@ -263,7 +266,7 @@ def pi_Bellard_MPI_mpmath(precision):
 | 75000  | 1677,366            |       |     |     |
 | 100000 | 3766,15             | 4886,333 | 1204,125 | 1238,4 |
 
-Несмотря на использование бОльших мощностей, расчеты производились чуть медленнее, чем при использовании многопроцессорного подхода. Этому есть объяснение: среда расчетов была гетерогенной, то-есть узлы имели разные мощности, при этом коммуникатор воспринимал их как равные, раздавая одинаковых наборы задач. Таким образом, более мощный узел уже завершил свою работу и находился в простое, пока более слабый узел продолжал вычислять положенный ему объем. Для исправления данной проблемы, функция с использованием MPI была переписана:
+Despite using greater computational power, the calculations were slightly slower than with the multiprocessing approach. The reason for this is that the computing environment was heterogeneous, meaning the nodes had different capacities, yet the communicator treated them as equal, distributing equal sets of tasks. Consequently, the more powerful node finished its work and was idle while the weaker node continued to compute its assigned volume. To address this issue, the function using MPI was rewritten:
 ```python
 def pi_Bellard_MPI_mpmath_dynamic(precision):
     print("Calculating with Bellard formula (mpmath) in MPI mode (dynamic)")
@@ -314,11 +317,11 @@ def pi_Bellard_MPI_mpmath_dynamic(precision):
             comm.send((term, rank), dest=0, tag=2)
         return None, None, None
 ```
-Работа функции после инициализации коммуникатора начинается с раздачи главным процессом **`(rank==0)`** стартовых задач вспомогательным процессам с использованием **`comm.send`**, далее главный процесс получает результаты с использованием **`comm.recv`** и выдает новые задачи тем процессам, которые прислали свои результаты, то-есть выдача новых задач происходит по мере выполнения предыдущих. Вспомогательные процессы **`(rank!=0)`** тем временем получают задачи от главного процесса через **`comm.recv`** и возвращают вычисленные результаты с использованием **`comm.send`**. Когда задач не остается - главный процесс рассылает всем вспомогательным процессам сигнал **`None`** для остановки.
+The function's operation after initializing the communicator begins with the main process **`(rank==0)`** distributing initial tasks to the auxiliary processes using **`comm.send`**. Then, the main process receives results using **`comm.recv`** and issues new tasks to those processes that have sent their results. This means new tasks are issued as the previous ones are completed. The auxiliary processes **`(rank!=0)`** receive tasks from the main process through **`comm.recv`** and return computed results using **`comm.send`**. When no tasks remain, the main process sends a **`None`** signal to all auxiliary processes to stop.
 
-Основное отличие этой модифицированной версии функции в том, что задачи распределяются динамически. Главный процесс отправляет новую задачу вспомогательному процессу, как только тот завершает предыдущую. Это позволяет лучше балансировать нагрузку между процессами, особенно с учетом разной мощности доступных в кластере ядер.
+The main difference in this modified version of the function is that tasks are distributed dynamically. The main process sends a new task to an auxiliary process as soon as it completes the previous one. This allows for better load balancing among processes, especially given the varying power of the available cores in the cluster.
 
-Результаты для динамической версии функции:
+Results for the dynamic version of the function:
 | DPS   | Time        |        |        |        |            |
 |-------|-------------|--------|--------|--------|------------|
 |       | ST          | MT     | MP     | MPI    | MPI dynamic|
@@ -330,11 +333,11 @@ def pi_Bellard_MPI_mpmath_dynamic(precision):
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/76e8fbaa-5a46-4564-99c9-ed7c135ce5f9)
 
-По результатам видно, что на небольшом количестве итераций функция немного медленнее, чем многопроцессорная версия, но с увеличением числа итераций 4 дополнительных логических ядер, пускай даже более слабых, ускоряют процесс вычислений.
+From the results, it is evident that with a small number of iterations, the function is slightly slower than the multiprocessing version. However, as the number of iterations increases, the four additional logical cores, even if weaker, accelerate the computation process.
 
-## Реализация формулы Чудновского
-### Однопоточный вариант
-Для формулы Чудновского также была реализована однопоточная версия функции, но в двух экземплярах. Первая однопоточная функция для формулы Чудновского использует её стандартный вид:
+## Implementation of the Chudnovsky Formula
+### Single-threaded Version
+For the Chudnovsky formula, a single-threaded version of the function was also implemented in two variants. The first single-threaded function for the Chudnovsky formula uses its standard form:
 ```python
 def pi_Chudnovsky_ST_mpmath_no_factorial_with_info(precision):
     print(
@@ -372,7 +375,7 @@ def pi_Chudnovsky_ST_mpmath_no_factorial_with_info(precision):
              "lib": "mpmath"})
 ```
 
-Альтернативная реализация формулы не использует факториал:
+Alternative implementation of the formula does not use factorials:
 ```python
 def pi_Chudnovsky_ST_mpmath_no_factorial(precision):
     print("Calculating with Chudnovsky formula (mpmath) (no factorial) in single threaded mode (no iteration time measurement)")
@@ -397,30 +400,30 @@ def pi_Chudnovsky_ST_mpmath_no_factorial(precision):
              "lib": "mpmath"})
 ```
 
-Сравнение быстродействия данных функций:
+Performance comparison of these functions:
 | DPS    | Time  | ST (fac) | ST (no fac) |
 |--------|-------|----------|-------------|
 | 10000  |       | 2,23     | 0,583       |
 | 50000  |       | 139,79   | 44,117      |
 | 100000 |       | 830,516  | 305,698     |
 
-Отсюда видно, что версия без факториала вычисляет термы намного быстрее. Теперь посмотрим на результаты замеров времени и прироста числа знаков на каждой итерации (функции **`pi_Chudnovsky_ST_mpmath_with_factorial_with_info`** и **`pi_Chudnovsky_ST_mpmath_no_factorial_with_info`** по пути **`lib_mpmath/chudnovsky/single_threaded`**:
+From this, it is evident that the version without factorials computes terms much faster. Now let's look at the time measurements and the increase in the number of digits at each iteration (functions **`pi_Chudnovsky_ST_mpmath_with_factorial_with_info`** and **`pi_Chudnovsky_ST_mpmath_no_factorial_with_info`** located in **`lib_mpmath/chudnovsky/single_threaded`**:
 
 | Metric       | Min   | Max    | Avg   |
 |--------------|-------|--------|-------|
 | Growth*      | 10    | 18     | 14,2  |
 | Time (no fac)| 0     | 0,111  | 0,043 |
 | Time (fac)   | 0,0421| 0,211  | 0,117 |
-*Прирост одинаковый для обоих версий функции
+*The growth is the same for both versions of the function.
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/3738c314-31a0-4d9c-85c6-1452a1d394d3)
 
 
-Из графика видно, что использование факториала в функции значительно усложняет расчет **любой** итерации (даже самых начальных), а также имеет чуть больший прирост сложности вычисления по сравнению с версией, не использующей факториал.
-Отсюда логично было бы предположить дальнейшее использование версии функции без использования факториала для расчета в многопроцессорности и с использованием MPI, но проблема данной реализации в том, что каждая следующая итерация зависит от (использует значение) предыдущей. Таким образом, единственный вариант вычисления с использованием реализации функции без факториала - расчет в одном потоке, где каждая следующая итерация вычисляется строго после завершения вычисления предыдущей, что делает невозможным распараллеливание вычислений. Следовательно, дальнейшее использование многопроцессорности и MPI возможно только отталкиваясь от версии функции, использующей факториал.
+From the graph, it is evident that using factorials in the function significantly complicates the calculation of **any** iteration (even the very initial ones), and also has a slightly greater increase in computational complexity compared to the version that does not use factorials.
+Therefore, it would logically follow to use the version of the function without using factorials for calculation in multiprocessing and using MPI. However, the problem with this implementation is that each subsequent iteration depends on (uses the value of) the previous one. Thus, the only option for computing with the implementation of the function without factorials is to calculate in a single thread, where each subsequent iteration is computed strictly after the previous one is completed, making parallelization of computations impossible. Consequently, further use of multiprocessing and MPI is possible only based on the version of the function that uses factorials.
 
-### Многопроцессорный вариант
-Следующие функции были использованы для вычисления значения Пи по формуле Чудновского в многопроцессорности:
+### Multiprocessor Version
+The following functions were used to calculate the value of Pi using the Chudnovsky formula in multiprocessing:
 ```python
 def get_Chudnovsky_term_mpmath(k):
     print(f"Iteration #{k} calculating")
@@ -458,16 +461,16 @@ def pi_Chudnovsky_MP_mpmath_with_factorial(precision):
              "mode": "multi-processed",
              "lib": "mpmath"})
 ```
-Хотя данные функции очень похожи на многопроцессорный подход для функции Беллара, здесь следует отметить то, что расчет термов по формуле Беллара требовал на каждой итерации вычислять по 7 операций сверхточного деления (см. формулу). В то же время расчеты в формуле Чудновского являются по большей части целочисленными, а деление выполняется только одно для каждого терма. Поэтому большая часть расчетов проводилась с типом **`int`**, и лишь при делении числителя на знаменатель в конце итерации значения приводились к типу **`mpmath.mpf`**. Это ощутимо ускорило вычисления по сравнению с реализацией, где все операнды сразу приводились к типу **`mpmath.mpf`**.
-Результаты:
+Although these functions are very similar to the multiprocessor approach for the Bellard function, it is worth noting that the calculation of terms using the Bellard formula required computing 7 operations of high-precision division in each iteration (see formula). At the same time, calculations in the Chudnovsky formula are mostly integer operations, with division performed only once per term. Therefore, most of the calculations were performed with the **`int`** type, and only during the division of the numerator by the denominator at the end of the iteration were the values converted to the **`mpmath.mpf`** type. This noticeably sped up the computations compared to an implementation where all operands were immediately converted to the **`mpmath.mpf`** type.
+Results:
 | DPS   | Time           | ST (fac) | ST (no fac) | MP (fac) |
 |-------|----------------|----------|-------------|----------|
 | 10000 |                | 2,23     | 0,583       | 0,885    |
 | 50000 |                | 139,79   | 44,117      | 22,936   |
 | 100000|                | 830,516  | 305,698     | 204,807  |
 
-### Использование MPI
-С учетом опыта расчетов для формулы Беллара, в функции, написанной для расчетов по формуле Чудновского с использованием MPI, было сразу предусмотрено динамическое распределение задач:
+### Using MPI
+Taking into account the experience of calculations for the Bellard formula, the function written for calculations using the Chudnovsky formula with MPI immediately provided for dynamic task distribution:
 ```python
 def pi_Chudnovsky_MPI_mpmath_dynamic(precision):
     print("Calculating with Chudnovsky formula (mpmath) in MPI mode (dynamic)")
@@ -519,7 +522,7 @@ def pi_Chudnovsky_MPI_mpmath_dynamic(precision):
         return None, None, None
 ```
 
-Результаты:
+Results:
 | DPS   | Time           | ST (fac) | ST (no fac) | MP (fac) | MPI dynamic (fac) |
 |-------|----------------|----------|-------------|----------|-------------------|
 | 10000 |                | 2,23     | 0,583       | 0,885    | 0,647             |
@@ -528,12 +531,12 @@ def pi_Chudnovsky_MPI_mpmath_dynamic(precision):
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/cb82c696-b943-4b94-9c5e-79fb3f180123)
 
-Отсюда видно, что выигрыш, получаемый при использовании MPI, достигается при увеличении числа итераций.
+From this, it can be seen that the advantage gained by using MPI is achieved as the number of iterations increases.
 
-## Реализация формул Беллара и Чудновского с использованием библиотеки **`decimal`**
-### Беллар mpmath VS Беллар decimal
-Для сравнения быстродействия при использовании разных типов для хранения значений с плавающей точкой, была также использована библиотека **`decimal`**. Кроме замены типов в функциях с **`mpmath.mpf`** на **`decimal.Decimal`**, никаких изменений не вносилось. Результаты:
-Формула Беллара
+## Implementation of the Bellard and Chudnovsky Formulas Using the **`decimal`** Library
+### Bellard mpmath VS Bellard decimal
+To compare performance when using different types for storing floating-point values, the **`decimal`** library was also used. Apart from replacing the types in the functions from **`mpmath.mpf`** to **`decimal.Decimal`**, no other changes were made. The results are as follows:
+Bellard formula
 #### mpmath
 | DPS    | Time    |          |              |
 |--------|---------|----------|--------------|
@@ -552,9 +555,9 @@ def pi_Chudnovsky_MPI_mpmath_dynamic(precision):
 
 ![image](https://github.com/artemoid-0/pi_calcucation/assets/115149070/fe47f91e-1157-48c5-a556-c2614d03acbb)
 
-Из графика видно, что расчеты по формуле Беллара с использованием библиотеки **`decimal`** выполняются быстрее (для мультипроцессорности - на 370%, для MPI - на 160%). Разница в быстродействии может быть обусловлена разными механизмами деления и/или возведения в степень (так как это основные операции в расчете терма по формуле Беллара). Более низкий прирост быстродействия с использованием MPI может быть обусловлен разной скоростью передачи данных в виде объектов **`mpmath.mpf`** и **`decimal.Decimal`**.
+From the graph, it can be seen that calculations using the Bellard formula with the **`decimal`** library are faster (for multiprocessing by 370%, for MPI by 160%). The difference in performance may be due to different mechanisms for division and/or exponentiation (as these are the main operations in calculating a term using the Bellard formula). The lower performance gain using MPI may be due to the different data transfer speeds of **`mpmath.mpf`** and **`decimal.Decimal`** objects.
 
-### Чудновский mpmath VS Чудновский decimal
+### Chudnovsky mpmath VS Chudnovsky decimal
 Для формулы Чудновского также был проведен сравнительный анализ быстродействия при использовании разных библиотек для хранения и обработки промежуточных значений (термов). Результаты:
 #### mpmath
 | DPS    | Time      |          |        |                    |
